@@ -5,6 +5,8 @@ import ClientListView from '../views/ClientListView.vue'
 import ClientFormView from '../views/ClientFormView.vue'
 import ProjectsView from '../views/ProjectsView.vue'
 import ProjectFormView from '../views/ProjectFormView.vue'
+import InvoiceListView from '../views/InvoiceListView.vue'
+import InvoiceFormView from '../views/InvoiceFormView.vue'
 
 const routes = [
   {
@@ -41,6 +43,21 @@ const routes = [
     path: '/projects/:id/edit',
     name: 'edit-project',
     component: ProjectFormView,
+  },
+  {
+    path: '/invoices',
+    name: 'invoices',
+    component: InvoiceListView,
+  },
+  {
+    path: '/invoices/new',
+    name: 'add-invoice',
+    component: InvoiceFormView,
+  },
+  {
+    path: '/invoices/:id/edit',
+    name: 'edit-invoice',
+    component: InvoiceFormView,
   },
 ]
 

@@ -15,9 +15,10 @@
       <RouterLink to="/projects" class="nav-link">
         <span>▤</span>Projects
       </RouterLink>
-      <div class="nav-link disabled-link" aria-disabled="true">
-        <span>▧</span>Track Invoices
-      </div>
+      <RouterLink to="/invoices" class="nav-link">
+        <span>▧</span>
+        Invoices
+      </RouterLink>
     </nav>
     <div class="nav-heading general-heading">GENERAL</div>
     <nav class="navigation">
