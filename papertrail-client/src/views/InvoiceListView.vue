@@ -227,6 +227,11 @@ function handleDeleteInvoice(invoice) {
 
                   <td>
                     <div class="invoice-actions">
+                      <RouterLink :to="`/invoices/${invoice.id}`"
+                                  class="edit-client-link">
+                        View
+                      </RouterLink>
+
                       <RouterLink :to="`/invoices/${invoice.id}/edit`"
                                   class="edit-client-link">
                         Edit

@@ -7,6 +7,8 @@ import ProjectsView from '../views/ProjectsView.vue'
 import ProjectFormView from '../views/ProjectFormView.vue'
 import InvoiceListView from '../views/InvoiceListView.vue'
 import InvoiceFormView from '../views/InvoiceFormView.vue'
+import InvoiceDetailsView from '../views/InvoiceDetailsView.vue'
+import PaymentsView from '../views/PaymentsView.vue'
 
 const routes = [
   {
@@ -58,6 +60,16 @@ const routes = [
     path: '/invoices/:id/edit',
     name: 'edit-invoice',
     component: InvoiceFormView,
+  },
+  {
+    path: '/invoices/:id',
+    name: 'invoice-details',
+    component: InvoiceDetailsView,
+  },
+  {
+    path: '/payments',
+    name: 'payments',
+    component: PaymentsView,
   },
 ]
 

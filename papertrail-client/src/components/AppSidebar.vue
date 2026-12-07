@@ -19,6 +19,10 @@
         <span>▧</span>
         Invoices
       </RouterLink>
+      <RouterLink to="/payments" class="nav-link">
+        <span>$</span>
+        Payments
+      </RouterLink>
     </nav>
     <div class="nav-heading general-heading">GENERAL</div>
     <nav class="navigation">
