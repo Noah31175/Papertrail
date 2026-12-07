@@ -1,195 +1,195 @@
 <script setup>
-import { ref, computed } from 'vue'
-import AppSidebar from '../components/AppSidebar.vue'
-import AppHeader from '../components/AppHeader.vue'
-import {
-  getPayments,
-  savePayment,
-  deletePayment,
-  getInvoiceBalance
-} from '../services/paymentService'
-import {
-  getInvoices,
-  saveInvoice,
-} from '../services/invoiceService'
-import { getClients } from '../services/clientService'
+  import { ref, computed } from 'vue'
+  import AppSidebar from '../components/AppSidebar.vue'
+  import AppHeader from '../components/AppHeader.vue'
+  import {
+    getPayments,
+    savePayment,
+    deletePayment,
+    getInvoiceBalance
+  } from '../services/paymentService'
+  import {
+    getInvoices,
+    saveInvoice,
+  } from '../services/invoiceService'
+  import { getClients } from '../services/clientService'
 
-const payments = ref(getPayments())
-const invoices = ref(getInvoices())
-const clients = getClients()
+  const payments = ref(getPayments())
+  const invoices = ref(getInvoices())
+  const clients = getClients()
 
-function getToday() {
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
+  function getToday() {
+    const today = new Date()
+    const year = today.getFullYear()
+    const month = String(today.getMonth() + 1).padStart(2, '0')
+    const day = String(today.getDate()).padStart(2, '0')
 
-  return `${year}-${month}-${day}`
-}
-
-function emptyPaymentForm() {
-  return {
-    invoiceId: '',
-    amount: '',
-    paymentDate: getToday(),
-    paymentMethod: 'Bank Transfer',
-    notes: '',
+    return `${year}-${month}-${day}`
   }
-}
 
-const paymentForm = ref(emptyPaymentForm())
+  function emptyPaymentForm() {
+    return {
+      invoiceId: '',
+      amount: '',
+      paymentDate: getToday(),
+      paymentMethod: 'Bank Transfer',
+      notes: '',
+    }
+  }
 
-function getClientName(clientId) {
-  const client = clients.find(
-    client => String(client.id) === String(clientId)
+  const paymentForm = ref(emptyPaymentForm())
+
+  function getClientName(clientId) {
+    const client = clients.find(
+      client => String(client.id) === String(clientId)
+    )
+
+    return client ? client.name : 'Unknown Client'
+  }
+
+  const selectedInvoice = computed(() =>
+    invoices.value.find(
+      invoice => String(invoice.id) === String(paymentForm.value.invoiceId)
+    ) || null
   )
 
-  return client ? client.name : 'Unknown Client'
-}
-
-const selectedInvoice = computed(() =>
-  invoices.value.find(
-    invoice => String(invoice.id) === String(paymentForm.value.invoiceId)
-  ) || null
-)
-
-const selectedBalance = computed(() =>
-  selectedInvoice.value
-    ? getInvoiceBalance(selectedInvoice.value)
-    : 0
-)
-
-const availableInvoices = computed(() =>
-  invoices.value.filter(invoice =>
-    invoice.status !== 'Draft' &&
-    getInvoiceBalance(invoice) > 0
+  const selectedBalance = computed(() =>
+    selectedInvoice.value
+      ? getInvoiceBalance(selectedInvoice.value)
+      : 0
   )
-)
 
-const totalReceived = computed(() =>
-  payments.value.reduce(
-    (total, payment) => total + Number(payment.amount || 0),
-    0
+  const availableInvoices = computed(() =>
+    invoices.value.filter(invoice =>
+      invoice.status !== 'Draft' &&
+      getInvoiceBalance(invoice) > 0
+    )
   )
-)
 
-const totalOutstanding = computed(() =>
-  invoices.value
-    .filter(invoice => invoice.status !== 'Draft')
-    .reduce(
-      (total, invoice) => total + getInvoiceBalance(invoice),
+  const totalReceived = computed(() =>
+    payments.value.reduce(
+      (total, payment) => total + Number(payment.amount || 0),
       0
     )
-)
-
-function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  })
-}
-
-function formatDate(date) {
-  if (!date) return 'Not provided'
-
-  const [year, month, day] = date.split('-').map(Number)
-
-  return new Date(year, month - 1, day).toLocaleDateString()
-}
-
-function getInvoiceNumber(invoiceId) {
-  const invoice = invoices.value.find(
-    invoice => String(invoice.id) === String(invoiceId)
   )
 
-  return invoice ? invoice.invoiceNumber : 'Unknown Invoice'
-}
-
-function updateInvoiceStatus(invoiceId) {
-  const invoice = getInvoices().find(
-    invoice => String(invoice.id) === String(invoiceId)
+  const totalOutstanding = computed(() =>
+    invoices.value
+      .filter(invoice => invoice.status !== 'Draft')
+      .reduce(
+        (total, invoice) => total + getInvoiceBalance(invoice),
+        0
+      )
   )
 
-  if (!invoice) return
-
-  const balance = getInvoiceBalance(invoice)
-
-  let status
-
-  if (balance <= 0) {
-    status = 'Paid'
-  } else if (invoice.dueDate && invoice.dueDate < getToday()) {
-    status = 'Overdue'
-  } else {
-    status = 'Unpaid'
-  }
-
-  saveInvoice({
-    ...invoice,
-    status,
-  })
-
-  invoices.value = getInvoices()
-}
-
-function handleSubmit() {
-  const invoice = selectedInvoice.value
-  const amount = Number(paymentForm.value.amount)
-
-  if (!invoice) {
-    window.alert('Please select an invoice.')
-    return
-  }
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    window.alert('Please enter a valid payment amount.')
-    return
-  }
-
-  if (amount > selectedBalance.value + 0.001) {
-    window.alert('Payment cannot exceed the remaining invoice balance.')
-    return
-  }
-
-  if (!paymentForm.value.paymentDate) {
-    window.alert('Please enter a payment date.')
-    return
-  }
-
-  try {
-    const payment = savePayment({
-      ...paymentForm.value,
-      invoiceId: Number(invoice.id),
-      amount,
+  function formatCurrency(amount) {
+    return Number(amount || 0).toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
     })
+  }
+
+  function formatDate(date) {
+    if (!date) return 'Not provided'
+
+    const [year, month, day] = date.split('-').map(Number)
+
+    return new Date(year, month - 1, day).toLocaleDateString()
+  }
+
+  function getInvoiceNumber(invoiceId) {
+    const invoice = invoices.value.find(
+      invoice => String(invoice.id) === String(invoiceId)
+    )
+
+    return invoice ? invoice.invoiceNumber : 'Unknown Invoice'
+  }
+
+  function updateInvoiceStatus(invoiceId) {
+    const invoice = getInvoices().find(
+      invoice => String(invoice.id) === String(invoiceId)
+    )
+
+    if (!invoice) return
+
+    const balance = getInvoiceBalance(invoice)
+
+    let status
+
+    if (balance <= 0) {
+      status = 'Paid'
+    } else if (invoice.dueDate && invoice.dueDate < getToday()) {
+      status = 'Overdue'
+    } else {
+      status = 'Unpaid'
+    }
+
+    saveInvoice({
+      ...invoice,
+      status,
+    })
+
+    invoices.value = getInvoices()
+  }
+
+  function handleSubmit() {
+    const invoice = selectedInvoice.value
+    const amount = Number(paymentForm.value.amount)
+
+    if (!invoice) {
+      window.alert('Please select an invoice.')
+      return
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      window.alert('Please enter a valid payment amount.')
+      return
+    }
+
+    if (amount > selectedBalance.value + 0.001) {
+      window.alert('Payment cannot exceed the remaining invoice balance.')
+      return
+    }
+
+    if (!paymentForm.value.paymentDate) {
+      window.alert('Please enter a payment date.')
+      return
+    }
+
+    try {
+      const payment = savePayment({
+        ...paymentForm.value,
+        invoiceId: Number(invoice.id),
+        amount,
+      })
+
+      updateInvoiceStatus(payment.invoiceId)
+
+      payments.value = getPayments()
+      paymentForm.value = emptyPaymentForm()
+
+      window.alert('Payment recorded successfully.')
+    } catch (error) {
+      window.alert(error.message || 'Could not save the payment.')
+    }
+  }
+
+  /**
+   * @param {{ id: number, invoiceId: number }} payment
+   */
+  function handleDeletePayment(payment) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this payment?'
+    )
+
+    if (!confirmed) return
+
+    deletePayment(payment.id)
 
     updateInvoiceStatus(payment.invoiceId)
 
     payments.value = getPayments()
-    paymentForm.value = emptyPaymentForm()
-
-    window.alert('Payment recorded successfully.')
-  } catch (error) {
-    window.alert(error.message || 'Could not save the payment.')
   }
-}
-
-/**
- * @param {{ id: number, invoiceId: number }} payment
- */
-function handleDeletePayment(payment) {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this payment?'
-  )
-
-  if (!confirmed) return
-
-  deletePayment(payment.id)
-
-  updateInvoiceStatus(payment.invoiceId)
-
-  payments.value = getPayments()
-}
 </script>
 
 <template>
