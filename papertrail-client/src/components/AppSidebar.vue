@@ -1,3 +1,19 @@
+<script setup>
+  import { useRouter } from 'vue-router'
+  import { logout } from '../services/authService'
+
+  const router = useRouter()
+
+  async function handleLogout() {
+    try {
+      await logout()
+      router.push('/login')
+    } catch (error) {
+      window.alert(error.message || 'Unable to log out.')
+    }
+  }
+</script>
+
 <template>
   <aside class="sidebar">
     <div class="brand">
@@ -29,9 +45,11 @@
       <div class="nav-link disabled-link" aria-disabled="true">
         <span>⚙</span>Settings
       </div>
-      <div class="nav-link disabled-link" aria-disabled="true">
+      <button type="button"
+              class="nav-link logout-link"
+              @click="handleLogout">
         <span>↪</span>Logout
-      </div>
+      </button>
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-message">

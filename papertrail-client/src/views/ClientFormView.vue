@@ -23,6 +23,9 @@
     state: '',
     postalCode: '',
   })
+  const isLoading = ref(false)
+  const isSaving = ref(false)
+  const errorMessage = ref('')
 
   const form = ref(emptyForm())
   const clientNotFound = ref(false)
@@ -35,40 +38,57 @@
 
   watch(
     () => route.params.id,
-    (id) => {
+    async (id) => {
       clientNotFound.value = false
+      errorMessage.value = ''
 
-      if (id) {
-        const client = getClientById(id)
+      if (!id) {
+        form.value = emptyForm()
+        return
+      }
 
-        if (!client) {
-          clientNotFound.value = true
-          form.value = emptyForm()
-          return
-        }
+      isLoading.value = true
+
+      try {
+        const client = await getClientById(id)
 
         form.value = {
           ...emptyForm(),
           ...client,
         }
-      } else {
-        form.value = emptyForm()
+      } catch (error) {
+        if (error.status === 404) {
+          clientNotFound.value = true
+        } else {
+          errorMessage.value = error.message || 'Could not load client.'
+        }
+      } finally {
+        isLoading.value = false
       }
     },
     { immediate: true }
   )
 
-  function handleSubmit() {
-    if (clientNotFound.value) return
+  async function handleSubmit() {
+    if (clientNotFound.value || isSaving.value) return
+
+    errorMessage.value = ''
+    isSaving.value = true
 
     const clientToSave = {
       ...form.value,
       ...(isEditing.value ? { id: Number(route.params.id) } : {}),
     }
 
-    saveClient(clientToSave)
+    try {
+      await saveClient(clientToSave)
 
-    router.push('/clients')
+      router.push('/clients')
+    } catch (error) {
+      errorMessage.value = error.message || 'Could not save client.'
+    } finally {
+      isSaving.value = false
+    }
   }
 
   function cancelForm() {
@@ -82,6 +102,9 @@
     <main class="main-content">
       <AppHeader />
       <section class="dashboard">
+        <div v-if="isLoading" class="content-card">
+          Loading client information...
+        </div>
         <div class="page-heading">
           <div>
             <h1>{{ pageTitle }}</h1>
@@ -94,6 +117,9 @@
           <button class="form-secondary-button" @click="cancelForm">Back to Clients</button>
         </div>
         <div v-else class="content-card client-form-card">
+          <div v-if="errorMessage" class="auth-error">
+            {{ errorMessage }}
+          </div>
           <form @submit.prevent="handleSubmit">
             <h2>Client Information</h2>
             <p class="form-description">Fields marked with * are required.</p>
@@ -160,10 +186,13 @@
             <div class="form-actions">
               <button type="button"
                       class="form-secondary-button"
-                      @click="cancelForm">Cancel
+                      @click="cancelForm">
+                Cancel
               </button>
-              <button type="submit" class="form-primary-button">
-                {{ isEditing ? 'Save Changes' : 'Add Client' }}
+              <button type="submit"
+                      class="form-primary-button"
+                      :disabled="isSaving">
+                {{ isSaving ? 'Saving...' : (isEditing ? 'Save Changes' : 'Add Client') }}
               </button>
             </div>
           </form>

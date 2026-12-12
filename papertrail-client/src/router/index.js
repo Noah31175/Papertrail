@@ -9,6 +9,9 @@ import InvoiceListView from '../views/InvoiceListView.vue'
 import InvoiceFormView from '../views/InvoiceFormView.vue'
 import InvoiceDetailsView from '../views/InvoiceDetailsView.vue'
 import PaymentsView from '../views/PaymentsView.vue'
+import LoginView from '../views/LoginView.vue'
+import RegisterView from '../views/RegisterView.vue'
+import { getCurrentUser } from '../services/authService'
 
 const routes = [
   {
@@ -71,11 +74,41 @@ const routes = [
     name: 'payments',
     component: PaymentsView,
   },
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: RegisterView,
+  }
 ]
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+})
+
+router.beforeEach(async (to) => {
+  const publicPages = ['login', 'register']
+
+  if (publicPages.includes(to.name)) {
+    return true
+  }
+
+  try {
+    await getCurrentUser()
+    return true
+  }
+  catch
+  {
+    return {
+      name: 'login',
+      query: { redirect: to.fullPath },
+    }
+  }
 })
 
 export default router

@@ -1,14 +1,42 @@
 <script setup>
-  import { ref, computed } from 'vue'
+  import { ref, computed, onMounted } from 'vue'
 
   import AppSidebar from '../components/AppSidebar.vue'
   import AppHeader from '../components/AppHeader.vue'
 
   import { getClients, deleteClient } from '../services/clientService'
 
-  const clients = ref(getClients())
+  /**
+  * @typedef {Object} Client
+  * @property {number} id
+  * @property {string} name
+  * @property {string} email
+  * @property {string} phone
+  * @property {number} projects
+  * @property {number} amountDue
+  */
+
+  /** @type {import('vue').Ref<Client[]>} */
+  const clients = ref([])
 
   const searchQuery = ref('')
+  const isLoading = ref(true)
+  const errorMessage = ref('')
+
+  async function loadClients() {
+    isLoading.value = true
+    errorMessage.value = ''
+
+    try {
+      clients.value = await getClients()
+    } catch (error) {
+      errorMessage.value = error.message || 'Could not load clients.'
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  onMounted(loadClients)
 
   const filteredClients = computed(() => {
       const query = searchQuery.value.toLowerCase().trim()
@@ -21,22 +49,30 @@
         return (
           client.name.toLowerCase().includes(query) ||
           client.email.toLowerCase().includes(query) ||
-          client.phone.toLowerCase().includes(query)
+          (client.phone || '').toLowerCase().includes(query)
         )
       })
   })
 
-function handleDeleteClient(client) {
-  const confirmed = window.confirm(
-    `Are you sure you want to delete ${client.name}?`
-  )
+  /**
+  * @param {Client} client
+  */
+  async function handleDeleteClient(client) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${client.name}?`
+    )
 
-  if (!confirmed) return
+    if (!confirmed) return
 
-  deleteClient(client.id)
+    errorMessage.value = ''
 
-  clients.value = getClients()
-}
+    try {
+      await deleteClient(client.id)
+      clients.value = await getClients()
+    } catch (error) {
+      errorMessage.value = error.message || 'Could not delete client.'
+    }
+  }
 </script>
 
 <template>
@@ -45,6 +81,12 @@ function handleDeleteClient(client) {
     <main class="main-content">
       <AppHeader />
       <section class="dashboard">
+        <div v-if="errorMessage" class="auth-error">
+          {{ errorMessage }}
+        </div>
+        <div v-if="isLoading" class="content-card">
+          Loading clients...
+        </div>
         <div class="page-heading">
           <div>
             <h1>Clients</h1>
@@ -112,7 +154,7 @@ function handleDeleteClient(client) {
                     </div>
                   </td>
                 </tr>
-                <tr v-if="filteredClients.length === 0">
+                <tr v-if="!isLoading && filteredClients.length === 0">
                   <td colspan="6" class="no-clients">
                     No clients found.
                   </td>

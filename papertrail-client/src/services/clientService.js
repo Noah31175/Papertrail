@@ -1,129 +1,88 @@
-const STORAGE_KEY = 'papertrail-clients'
+const API_URL = 'https://localhost:7016/api/clients'
 
-const sampleClients = [
-  {
-    id: 1,
-    name: 'Acme Company',
-    company: 'Acme Company',
-    email: 'contact@acme.com',
-    phone: '(555) 123-4567',
-    address: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    projects: 3,
-    amountDue: 480.00,
-  },
-  {
-    id: 2,
-    name: 'Bright Ideas',
-    company: 'Bright Ideas',
-    email: 'hello@brightideas.com',
-    phone: '(555) 234-5678',
-    address: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    projects: 2,
-    amountDue: 650.00,
-  },
-  {
-    id: 3,
-    name: 'Skyline Media',
-    company: 'Skyline Media',
-    email: 'info@skylinemedia.com',
-    phone: '(555) 345-6789',
-    address: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    projects: 1,
-    amountDue: 0,
-  },
-  {
-    id: 4,
-    name: 'Green Valley',
-    company: 'Green Valley',
-    email: 'contact@greenvalley.com',
-    phone: '(555) 456-7890',
-    address: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    projects: 4,
-    amountDue: 300.00,
-  },
-]
+async function clientRequest(url = '', options = {}) {
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
 
-export function getClients() {
-  const savedClients = localStorage.getItem(STORAGE_KEY)
+  let data = null
 
-  if (savedClients) {
-    try {
-      const clients = JSON.parse(savedClients)
+  if (response.status !== 204) {
+    const responseText = await response.text()
 
-      if (Array.isArray(clients)) {
-        return clients
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        data = { message: responseText }
       }
-    } catch (error) {
-      console.error('Could not load clients:', error)
     }
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleClients))
+  if (!response.ok) {
+    let message = data?.message || data?.title
 
-  return [...sampleClients]
+    if (!message && data?.errors) {
+      if (Array.isArray(data.errors)) {
+        message = data.errors.join(' ')
+      } else {
+        message = Object.values(data.errors).flat().join(' ')
+      }
+    }
+
+    const error = new Error(
+      message || `Client request failed (${response.status})`
+    )
+
+    error.status = response.status
+    throw error
+  }
+
+  return data
+}
+
+export function getClients() {
+  return clientRequest()
 }
 
 export function getClientById(id) {
-  const clients = getClients()
-
-  return clients.find(client => String(client.id) === String(id))
+  return clientRequest(`/${id}`)
 }
 
-export function saveClient(client) {
-  const clients = getClients()
+export async function saveClient(client) {
+  const clientData = {
+    name: client.name,
+    company: client.company || null,
+    email: client.email,
+    phone: client.phone || null,
+    address: client.address || null,
+    city: client.city || null,
+    state: client.state || null,
+    postalCode: client.postalCode || null,
+  }
 
   if (client.id !== undefined && client.id !== null) {
-    const index = clients.findIndex(
-      existingClient => String(existingClient.id) === String(client.id)
-    )
+    await clientRequest(`/${client.id}`, {
+      method: 'PUT',
+      body: JSON.stringify(clientData),
+    })
 
-    if (index !== -1) {
-      clients[index] = {
-        ...clients[index],
-        ...client,
-      }
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clients))
-
-      return clients[index]
-    }
+    return getClientById(client.id)
   }
 
-  const newId = clients.length > 0
-    ? Math.max(...clients.map(existingClient => Number(existingClient.id) || 0)) + 1 : 1
-
-  const newClient = {
-    ...client,
-    id: newId,
-    projects: 0,
-    amountDue: 0,
-  }
-
-  clients.push(newClient)
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(clients))
-
-  return newClient
+  return clientRequest('', {
+    method: 'POST',
+    body: JSON.stringify(clientData),
+  })
 }
 
 export function deleteClient(id) {
-  const clients = getClients()
-
-  const updatedClients = clients.filter(
-    client => String(client.id) !== String(id)
-  )
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedClients))
+  return clientRequest(`/${id}`, {
+    method: 'DELETE',
+  })
 }
