@@ -59,7 +59,9 @@
       invoices.value = invoiceData
       clients.value = clientData
     } catch (error) {
-      loadError.value = error.message || 'Could not load payment information.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not load payment information.'
     } finally {
       isLoading.value = false
     }
@@ -182,7 +184,9 @@
 
       window.alert('Payment recorded successfully.')
     } catch (error) {
-      errorMessage.value = error.message || 'Could not save the payment.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not save the payment.'
     } finally {
       isSaving.value = false
     }
@@ -211,7 +215,9 @@
       payments.value = paymentData
       invoices.value = invoiceData
     } catch (error) {
-      errorMessage.value = error.message || 'Could not delete the payment.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not delete the payment.'
     }
   }
 </script>

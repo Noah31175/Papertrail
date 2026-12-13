@@ -122,7 +122,9 @@
           invoiceNotFound.value = true
         } else {
           loadError.value =
-            error.message || 'Could not load invoice information.'
+            errorMessage.value = error instanceof Error
+              ? error.message
+              : 'Could not load invoice information.'
         }
       } finally {
         isLoading.value = false
@@ -211,7 +213,9 @@
 
         router.push('/invoices')
       } catch (error) {
-        errorMessage.value = error.message || 'Could not save invoice.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Could not save invoice.'
       } finally {
         isSaving.value = false
       }

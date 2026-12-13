@@ -60,7 +60,9 @@
         if (error.status === 404) {
           clientNotFound.value = true
         } else {
-          errorMessage.value = error.message || 'Could not load client.'
+          errorMessage.value = error instanceof Error
+            ? error.message
+            : 'Could not load client.'
         }
       } finally {
         isLoading.value = false
@@ -85,7 +87,9 @@
 
       router.push('/clients')
     } catch (error) {
-      errorMessage.value = error.message || 'Could not save client.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not save client.'
     } finally {
       isSaving.value = false
     }

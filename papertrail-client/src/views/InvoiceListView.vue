@@ -37,7 +37,9 @@
       clients.value = clientData
       projects.value = projectData
     } catch (error) {
-      errorMessage.value = error.message || 'Could not load invoices.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not load invoices.'
     } finally {
       isLoading.value = false
     }
@@ -132,7 +134,9 @@
       await deleteInvoice(invoice.id)
       invoices.value = await getInvoices()
     } catch (error) {
-      errorMessage.value = error.message || 'Could not delete invoice.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not delete invoice.'
     }
   }
 </script>

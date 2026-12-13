@@ -73,8 +73,9 @@
           if (error.status === 404) {
             projectNotFound.value = true
           } else {
-            errorMessage.value =
-              error.message || 'Could not load project information.'
+            errorMessage.value = error instanceof Error
+              ? error.message
+              : 'Could not load project information.'
           }
         } finally {
           isLoading.value = false
@@ -100,7 +101,9 @@
 
         router.push('/projects')
       } catch (error) {
-        errorMessage.value = error.message || 'Could not save project.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Could not save project.'
       } finally {
         isSaving.value = false
       }

@@ -29,7 +29,9 @@
         projects.value = projectData
         clients.value = clientData
       } catch (error) {
-        errorMessage.value = error.message || 'Could not load projects.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Could not load projects.'
       } finally {
         isLoading.value = false
       }
@@ -97,7 +99,9 @@
         await deleteProject(project.id)
         projects.value = await getProjects()
       } catch (error) {
-        errorMessage.value = error.message || 'Could not delete project.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Could not delete the project.'
       }
   }
 </script>

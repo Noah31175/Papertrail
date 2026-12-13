@@ -37,7 +37,9 @@ async function loadInvoice(id) {
     } catch (error) {
       if (error.status !== 404) {
         errorMessage.value =
-          error.message || 'Could not load invoice details.'
+          errorMessage.value = error instanceof Error
+            ? error.message
+            : 'Could not load invoice details.'
       }
     } finally {
       isLoading.value = false

@@ -1,7 +1,10 @@
 <script setup>import { ref, computed, onMounted } from 'vue'
   import { getCurrentUser } from '../services/authService'
 
-  const user = ref(null)
+  const user = ref({
+    businessName: '',
+    email: '',
+  })
 
   const displayName = computed(() =>
     user.value?.businessName?.trim() ||

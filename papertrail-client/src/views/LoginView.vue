@@ -36,7 +36,9 @@
         typeof redirect === 'string' ? redirect : '/'
       )
     } catch (error) {
-      errorMessage.value = error.message || 'Unable to log in.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Unable to log in.'
     } finally {
       isSubmitting.value = false
     }

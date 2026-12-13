@@ -9,7 +9,11 @@
       await logout()
       router.push('/login')
     } catch (error) {
-      window.alert(error.message || 'Unable to log out.')
+      const message = error instanceof Error
+        ? error.message
+        : 'Unable to log out.'
+
+      window.alert(message)
     }
   }
 </script>

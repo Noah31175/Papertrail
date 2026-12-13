@@ -35,7 +35,9 @@
         projects.value = projectData
         payments.value = paymentData
       } catch (error) {
-        errorMessage.value = error.message || 'Could not load dashboard data.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Could not load dashboard data.'
       } finally {
         isLoading.value = false
       }

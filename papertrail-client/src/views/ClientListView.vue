@@ -30,7 +30,9 @@
     try {
       clients.value = await getClients()
     } catch (error) {
-      errorMessage.value = error.message || 'Could not load clients.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not load clients.'
     } finally {
       isLoading.value = false
     }
@@ -70,7 +72,9 @@
       await deleteClient(client.id)
       clients.value = await getClients()
     } catch (error) {
-      errorMessage.value = error.message || 'Could not delete client.'
+      errorMessage.value = error instanceof Error
+        ? error.message
+        : 'Could not delete client.'
     }
   }
 </script>

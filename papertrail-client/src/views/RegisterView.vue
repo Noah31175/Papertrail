@@ -33,7 +33,9 @@
           query: { registered: 'true' },
         })
       } catch (error) {
-        errorMessage.value = error.message || 'Unable to create your account.'
+        errorMessage.value = error instanceof Error
+          ? error.message
+          : 'Unable to create your account.'
       } finally {
         isSubmitting.value = false
       }
