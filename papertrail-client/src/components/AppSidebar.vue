@@ -46,9 +46,6 @@
     </nav>
     <div class="nav-heading general-heading">GENERAL</div>
     <nav class="navigation">
-      <div class="nav-link disabled-link" aria-disabled="true">
-        <span>⚙</span>Settings
-      </div>
       <button type="button"
               class="nav-link logout-link"
               @click="handleLogout">

@@ -39,7 +39,7 @@
   <header class="topbar">
     <div class="user-info">
       <div class="avatar">{{ initials }}</div>
-      <h1>Welcome, {{ displayName }}</h1>
+      <h1>Welcome to Papertrail!</h1>
     </div>
   </header>
 </template>
