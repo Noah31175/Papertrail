@@ -1,5 +1,5 @@
 <script setup>
-  import { ref, computed } from 'vue'
+  import { ref, computed, onMounted } from 'vue'
 
   import AppSidebar from '../components/AppSidebar.vue'
   import AppHeader from '../components/AppHeader.vue'
@@ -7,68 +7,98 @@
   import { getProjects, deleteProject } from '../services/projectService'
   import { getClients } from '../services/clientService'
 
-  const projects = ref(getProjects())
-  const clients = getClients()
+  const projects = ref([])
+  const clients = ref([])
 
   const searchQuery = ref('')
   const selectedStatus = ref('All')
 
-  function getClientName(clientId) {
-    const client = clients.find(
-      client => String(client.id) === String(clientId)
-    )
+  const isLoading = ref(true)
+  const errorMessage = ref('')
 
-    return client ? client.name : 'Unknown Client'
+  async function loadData() {
+      isLoading.value = true
+      errorMessage.value = ''
+
+      try {
+        const [projectData, clientData] = await Promise.all([
+          getProjects(),
+          getClients(),
+        ])
+
+        projects.value = projectData
+        clients.value = clientData
+      } catch (error) {
+        errorMessage.value = error.message || 'Could not load projects.'
+      } finally {
+        isLoading.value = false
+      }
+  }
+
+  onMounted(loadData)
+
+  function getClientName(clientId) {
+      const client = clients.value.find(
+        client => String(client.id) === String(clientId)
+      )
+
+      return client ? client.name : 'Unknown Client'
   }
 
   function formatDate(date) {
-    if (!date) return 'Not set'
+      if (!date) return 'Not set'
 
-    const [year, month, day] = date.split('-').map(Number)
+      const [year, month, day] = date.slice(0, 10).split('-').map(Number)
 
-    return new Date(year, month - 1, day).toLocaleDateString()
+      return new Date(year, month - 1, day).toLocaleDateString()
   }
 
   const filteredProjects = computed(() => {
-    return projects.value.filter(project => {
-      const clientName = getClientName(project.clientId).toLowerCase()
-      const query = searchQuery.value.toLowerCase().trim()
+      return projects.value.filter(project => {
+        const clientName = getClientName(project.clientId).toLowerCase()
+        const query = searchQuery.value.toLowerCase().trim()
 
-      const matchesSearch =
-        project.name.toLowerCase().includes(query) ||
-        clientName.includes(query)
+        const matchesSearch =
+          project.name.toLowerCase().includes(query) ||
+          clientName.includes(query)
 
-      const matchesStatus =
-        selectedStatus.value === 'All' ||
-        project.status === selectedStatus.value
+        const matchesStatus =
+          selectedStatus.value === 'All' ||
+          project.status === selectedStatus.value
 
-      return matchesSearch && matchesStatus
-    })
+        return matchesSearch && matchesStatus
+      })
   })
 
   const totalProjects = computed(() => projects.value.length)
 
   const inProgressProjects = computed(() =>
-    projects.value.filter(project => project.status === 'In Progress').length
+      projects.value.filter(project => project.status === 'In Progress').length
   )
 
   const pendingProjects = computed(() =>
-    projects.value.filter(project => project.status === 'Pending').length
+      projects.value.filter(project => project.status === 'Pending').length
   )
 
   const completedProjects = computed(() =>
-    projects.value.filter(project => project.status === 'Completed').length
+      projects.value.filter(project => project.status === 'Completed').length
   )
 
-  function handleDeleteProject(project) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${project.name}?`
-    )
+  async function handleDeleteProject(project) {
+      const confirmed = window.confirm(
+        `Are you sure you want to delete ${project.name}?`
+      )
 
-    if (!confirmed) return
+      if (!confirmed) return
 
-    deleteProject(project.id)
-    projects.value = getProjects()
+      errorMessage.value = ''
+
+      try {
+        await deleteProject(project.id)
+        projects.value = await getProjects()
+      } catch (error) {
+        errorMessage.value = error.message || 'Could not delete project.'
+      }
   }
 </script>
 
@@ -86,6 +116,16 @@
           <RouterLink to="/projects/new" class="add-client-button">
             + Add Project
           </RouterLink>
+        </div>
+        <div v-if="isLoading" class="content-card">
+          <p>Loading projects...</p>
+        </div>
+
+        <div v-else-if="errorMessage" class="content-card">
+          <p>{{ errorMessage }}</p>
+          <button class="form-primary-button" @click="loadData">
+            Try Again
+          </button>
         </div>
         <div class="summary-grid project-summary-grid">
           <div class="summary-card">
@@ -167,10 +207,10 @@
                   </td>
                   <td>
                     <div class="project-actions">
-                      <RouterLink :to="`/projects/${project.id}/edit`"class="edit-client-link">
+                      <RouterLink :to="`/projects/${project.id}/edit`" class="edit-client-link">
                         Edit
                       </RouterLink>
-                      <button class="delete-client-button"@click="handleDeleteProject(project)">
+                      <button class="delete-client-button" @click="handleDeleteProject(project)">
                         Delete
                       </button>
                     </div>

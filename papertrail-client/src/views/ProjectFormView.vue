@@ -5,73 +5,109 @@
   import AppSidebar from '../components/AppSidebar.vue'
   import AppHeader from '../components/AppHeader.vue'
 
-  import { getProjectById, saveProject, } from '../services/projectService'
+  import {
+      getProjectById,
+      saveProject,
+  } from '../services/projectService'
+
   import { getClients } from '../services/clientService'
 
   const route = useRoute()
   const router = useRouter()
 
-  const clients = getClients()
-
+  const clients = ref([])
 
   const emptyForm = () => ({
-    name: '',
-    clientId: '',
-    description: '',
-    startDate: '',
-    dueDate: '',
-    status: 'Pending',
+      name: '',
+      clientId: '',
+      description: '',
+      startDate: '',
+      dueDate: '',
+      status: 'Pending',
   })
 
   const form = ref(emptyForm())
+
   const projectNotFound = ref(false)
+  const isLoading = ref(true)
+  const isSaving = ref(false)
+  const errorMessage = ref('')
 
   const isEditing = computed(() => Boolean(route.params.id))
 
   const pageTitle = computed(() =>
-    isEditing.value ? 'Edit Project' : 'Add New Project'
+      isEditing.value ? 'Edit Project' : 'Add New Project'
   )
 
-  watch(() => route.params.id, (id) => {
-      projectNotFound.value = false
-
-      if (id) {
-        const project = getProjectById(id)
-
-        if (!project) {
-          projectNotFound.value = true
-          form.value = emptyForm()
-          return
-        }
-
-        form.value = {
-          ...emptyForm(),
-          ...project,
-          clientId: String(project.clientId),
-        }
-      } else {
+  watch(
+      () => route.params.id,
+      async (id) => {
+        isLoading.value = true
+        projectNotFound.value = false
+        errorMessage.value = ''
         form.value = emptyForm()
-      }
-    },
-    { immediate: true }
+
+        try {
+          const [clientData, project] = await Promise.all([
+            getClients(),
+            id ? getProjectById(id) : Promise.resolve(null),
+          ])
+
+          clients.value = clientData
+
+          if (id && !project) {
+            projectNotFound.value = true
+            return
+          }
+
+          if (project) {
+            form.value = {
+              ...emptyForm(),
+              ...project,
+              clientId: String(project.clientId),
+              startDate: project.startDate?.slice(0, 10) || '',
+              dueDate: project.dueDate?.slice(0, 10) || '',
+            }
+          }
+        } catch (error) {
+          if (error.status === 404) {
+            projectNotFound.value = true
+          } else {
+            errorMessage.value =
+              error.message || 'Could not load project information.'
+          }
+        } finally {
+          isLoading.value = false
+        }
+      },
+      { immediate: true }
   )
 
-  function handleSubmit() {
-    if (projectNotFound.value || clients.length === 0) return
+  async function handleSubmit() {
+      if (projectNotFound.value || clients.value.length === 0) return
 
-    const projectToSave = {
-      ...form.value,
-      clientId: Number(form.value.clientId),
-      ...(isEditing.value ? { id: Number(route.params.id) } : {}),
-    }
+      isSaving.value = true
+      errorMessage.value = ''
 
-    saveProject(projectToSave)
+      try {
+        const projectToSave = {
+          ...form.value,
+          clientId: Number(form.value.clientId),
+          ...(isEditing.value ? { id: Number(route.params.id) } : {}),
+        }
 
-    router.push('/projects')
+        await saveProject(projectToSave)
+
+        router.push('/projects')
+      } catch (error) {
+        errorMessage.value = error.message || 'Could not save project.'
+      } finally {
+        isSaving.value = false
+      }
   }
 
   function cancelForm() {
-    router.push('/projects')
+      router.push('/projects')
   }
 </script>
 
@@ -87,7 +123,17 @@
             <p>Create and manage your client projects.</p>
           </div>
         </div>
-        <div v-if="projectNotFound" class="content-card">
+        <div v-if="isLoading" class="content-card">
+          <p>Loading project information...</p>
+        </div>
+
+        <div v-else-if="errorMessage" class="content-card">
+          <p>{{ errorMessage }}</p>
+          <button class="form-secondary-button" @click="cancelForm">
+            Back to Projects
+          </button>
+        </div>
+        <div v-else-if="projectNotFound" class="content-card">
           <h2>Project not found</h2>
           <p>This project could not be found.</p>
           <button class="form-secondary-button" @click="cancelForm">
@@ -165,10 +211,13 @@
             <div class="form-actions">
               <button type="button"
                       class="form-secondary-button"
-                      @click="cancelForm">Cancel
+                      @click="cancelForm">
+                Cancel
               </button>
-              <button type="submit" class="form-primary-button">
-                {{ isEditing ? 'Save Changes' : 'Add Project' }}
+              <button type="submit"
+                      class="form-primary-button"
+                      :disabled="isSaving">
+                {{ isSaving ? 'Saving...' : (isEditing ? 'Save Changes' : 'Add Project') }}
               </button>
             </div>
           </form>
