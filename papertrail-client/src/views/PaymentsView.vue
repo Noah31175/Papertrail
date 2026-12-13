@@ -1,22 +1,27 @@
 <script setup>
-  import { ref, computed } from 'vue'
+  import { ref, computed, onMounted } from 'vue'
+
   import AppSidebar from '../components/AppSidebar.vue'
   import AppHeader from '../components/AppHeader.vue'
+
   import {
     getPayments,
     savePayment,
     deletePayment,
-    getInvoiceBalance
+    getInvoiceBalance,
   } from '../services/paymentService'
-  import {
-    getInvoices,
-    saveInvoice,
-  } from '../services/invoiceService'
+
+  import { getInvoices } from '../services/invoiceService'
   import { getClients } from '../services/clientService'
 
-  const payments = ref(getPayments())
-  const invoices = ref(getInvoices())
-  const clients = getClients()
+  const payments = ref([])
+  const invoices = ref([])
+  const clients = ref([])
+
+  const isLoading = ref(true)
+  const isSaving = ref(false)
+  const loadError = ref('')
+  const errorMessage = ref('')
 
   function getToday() {
     const today = new Date()
@@ -39,8 +44,31 @@
 
   const paymentForm = ref(emptyPaymentForm())
 
+  async function loadData() {
+    isLoading.value = true
+    loadError.value = ''
+
+    try {
+      const [paymentData, invoiceData, clientData] = await Promise.all([
+        getPayments(),
+        getInvoices(),
+        getClients(),
+      ])
+
+      payments.value = paymentData
+      invoices.value = invoiceData
+      clients.value = clientData
+    } catch (error) {
+      loadError.value = error.message || 'Could not load payment information.'
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  onMounted(loadData)
+
   function getClientName(clientId) {
-    const client = clients.find(
+    const client = clients.value.find(
       client => String(client.id) === String(clientId)
     )
 
@@ -55,14 +83,14 @@
 
   const selectedBalance = computed(() =>
     selectedInvoice.value
-      ? getInvoiceBalance(selectedInvoice.value)
+      ? getInvoiceBalance(selectedInvoice.value, payments.value)
       : 0
   )
 
   const availableInvoices = computed(() =>
     invoices.value.filter(invoice =>
       invoice.status !== 'Draft' &&
-      getInvoiceBalance(invoice) > 0
+      getInvoiceBalance(invoice, payments.value) > 0
     )
   )
 
@@ -77,7 +105,8 @@
     invoices.value
       .filter(invoice => invoice.status !== 'Draft')
       .reduce(
-        (total, invoice) => total + getInvoiceBalance(invoice),
+        (total, invoice) =>
+          total + getInvoiceBalance(invoice, payments.value),
         0
       )
   )
@@ -92,7 +121,7 @@
   function formatDate(date) {
     if (!date) return 'Not provided'
 
-    const [year, month, day] = date.split('-').map(Number)
+    const [year, month, day] = date.slice(0, 10).split('-').map(Number)
 
     return new Date(year, month - 1, day).toLocaleDateString()
   }
@@ -105,90 +134,85 @@
     return invoice ? invoice.invoiceNumber : 'Unknown Invoice'
   }
 
-  function updateInvoiceStatus(invoiceId) {
-    const invoice = getInvoices().find(
-      invoice => String(invoice.id) === String(invoiceId)
-    )
-
-    if (!invoice) return
-
-    const balance = getInvoiceBalance(invoice)
-
-    let status
-
-    if (balance <= 0) {
-      status = 'Paid'
-    } else if (invoice.dueDate && invoice.dueDate < getToday()) {
-      status = 'Overdue'
-    } else {
-      status = 'Unpaid'
-    }
-
-    saveInvoice({
-      ...invoice,
-      status,
-    })
-
-    invoices.value = getInvoices()
-  }
-
-  function handleSubmit() {
+  async function handleSubmit() {
     const invoice = selectedInvoice.value
     const amount = Number(paymentForm.value.amount)
 
+    errorMessage.value = ''
+
     if (!invoice) {
-      window.alert('Please select an invoice.')
+      errorMessage.value = 'Please select an invoice.'
       return
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      window.alert('Please enter a valid payment amount.')
+      errorMessage.value = 'Please enter a valid payment amount.'
       return
     }
 
     if (amount > selectedBalance.value + 0.001) {
-      window.alert('Payment cannot exceed the remaining invoice balance.')
+      errorMessage.value =
+        'Payment cannot exceed the remaining invoice balance.'
       return
     }
 
     if (!paymentForm.value.paymentDate) {
-      window.alert('Please enter a payment date.')
+      errorMessage.value = 'Please enter a payment date.'
       return
     }
 
+    isSaving.value = true
+
     try {
-      const payment = savePayment({
+      await savePayment({
         ...paymentForm.value,
         invoiceId: Number(invoice.id),
         amount,
       })
 
-      updateInvoiceStatus(payment.invoiceId)
+      const [paymentData, invoiceData] = await Promise.all([
+        getPayments(),
+        getInvoices(),
+      ])
 
-      payments.value = getPayments()
+      payments.value = paymentData
+      invoices.value = invoiceData
+
       paymentForm.value = emptyPaymentForm()
 
       window.alert('Payment recorded successfully.')
     } catch (error) {
-      window.alert(error.message || 'Could not save the payment.')
+      errorMessage.value = error.message || 'Could not save the payment.'
+    } finally {
+      isSaving.value = false
     }
   }
 
   /**
    * @param {{ id: number, invoiceId: number }} payment
    */
-  function handleDeletePayment(payment) {
+  async function handleDeletePayment(payment) {
     const confirmed = window.confirm(
       'Are you sure you want to delete this payment?'
     )
 
     if (!confirmed) return
 
-    deletePayment(payment.id)
+    errorMessage.value = ''
 
-    updateInvoiceStatus(payment.invoiceId)
+    try {
+      await deletePayment(payment.id)
 
-    payments.value = getPayments()
+      const [paymentData, invoiceData] = await Promise.all([
+        getPayments(),
+        getInvoices(),
+      ])
+
+      payments.value = paymentData
+      invoices.value = invoiceData
+    } catch (error) {
+      errorMessage.value = error.message || 'Could not delete the payment.'
+    }
   }
 </script>
 
@@ -203,6 +227,20 @@
             <h1>Payments</h1>
             <p>Record payments and monitor outstanding balances.</p>
           </div>
+        </div>
+        <div v-if="isLoading" class="content-card">
+          <p>Loading payments...</p>
+        </div>
+
+        <div v-if="loadError" class="content-card">
+          <p>{{ loadError }}</p>
+          <button class="form-primary-button" @click="loadData">
+            Try Again
+          </button>
+        </div>
+
+        <div v-if="errorMessage" class="content-card">
+          <p>{{ errorMessage }}</p>
         </div>
         <div class="summary-grid payment-summary-grid">
           <div class="summary-card">
@@ -295,8 +333,10 @@
               </div>
             </div>
             <div class="form-actions">
-              <button type="submit" class="form-primary-button">
-                Record Payment
+              <button type="submit"
+                      class="form-primary-button"
+                      :disabled="isSaving">
+                {{ isSaving ? 'Recording...' : 'Record Payment' }}
               </button>
             </div>
           </form>

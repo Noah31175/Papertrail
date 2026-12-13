@@ -1,111 +1,92 @@
-const STORAGE_KEY = 'papertrail-payments'
+const API_URL = 'https://localhost:7016/api/payments'
 
-const samplePayments = [
-  {
-    id: 1,
-    invoiceId: 2,
-    amount: 650,
-    paymentDate: '2026-11-15',
-    paymentMethod: 'Bank Transfer',
-    notes: 'Full invoice payment',
-  },
-]
+async function paymentRequest(url = '', options = {}) {
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
 
-export function getPayments() {
-  const savedPayments = localStorage.getItem(STORAGE_KEY)
+  let data = null
 
-  if (savedPayments) {
-    try {
-      const payments = JSON.parse(savedPayments)
+  if (response.status !== 204) {
+    const responseText = await response.text()
 
-      if (Array.isArray(payments)) {
-        return payments
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        data = { message: responseText }
       }
-    } catch (error) {
-      console.error('Could not load payments:', error)
     }
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(samplePayments))
+  if (!response.ok) {
+    let message = data?.message || data?.title
 
-  return [...samplePayments]
+    if (!message && data?.errors) {
+      if (Array.isArray(data.errors)) {
+        message = data.errors.join(' ')
+      } else {
+        message = Object.values(data.errors).flat().join(' ')
+      }
+    }
+
+    const error = new Error(
+      message || `Payment request failed (${response.status})`
+    )
+
+    error.status = response.status
+    throw error
+  }
+
+  return data
 }
 
-export function getPaymentsByInvoiceId(invoiceId) {
-  return getPayments().filter(
+export function getPayments() {
+  return paymentRequest()
+}
+
+export function getPaymentsByInvoiceId(invoiceId, payments = []) {
+  return payments.filter(
     payment => String(payment.invoiceId) === String(invoiceId)
   )
 }
 
-export function getTotalPaid(invoiceId) {
-  return getPaymentsByInvoiceId(invoiceId).reduce(
+export function getTotalPaid(invoiceId, payments = []) {
+  return getPaymentsByInvoiceId(invoiceId, payments).reduce(
     (total, payment) => total + Number(payment.amount || 0),
     0
   )
 }
 
-export function getInvoiceBalance(invoice) {
+export function getInvoiceBalance(invoice, payments = []) {
   if (!invoice) return 0
 
-  const balance = Number(invoice.total || 0) - getTotalPaid(invoice.id)
+  const balance = Number(invoice.total || 0) -
+    getTotalPaid(invoice.id, payments)
 
   return Math.max(Number(balance.toFixed(2)), 0)
 }
 
 export function savePayment(payment) {
-  const payments = getPayments()
-
-  const amount = Number(payment.amount)
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Payment amount must be greater than zero.')
-  }
-
-  const updatedPayment = {
-    ...payment,
-    invoiceId: Number(payment.invoiceId),
-    amount: Number(amount.toFixed(2)),
-  }
-
-  if (payment.id !== undefined && payment.id !== null) {
-    const index = payments.findIndex(
-      existingPayment => String(existingPayment.id) === String(payment.id)
-    )
-
-    if (index !== -1) {
-      payments[index] = {
-        ...payments[index],
-        ...updatedPayment,
-      }
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payments))
-
-      return payments[index]
-    }
-  }
-
-  const newId = payments.length > 0
-    ? Math.max(...payments.map(payment => Number(payment.id) || 0)) + 1
-    : 1
-
-  const newPayment = {
-    ...updatedPayment,
-    id: newId,
-  }
-
-  payments.push(newPayment)
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(payments))
-
-  return newPayment
+  return paymentRequest('', {
+    method: 'POST',
+    body: JSON.stringify({
+      invoiceId: Number(payment.invoiceId),
+      amount: Number(payment.amount),
+      paymentDate: payment.paymentDate,
+      paymentMethod: payment.paymentMethod || null,
+      notes: payment.notes || null,
+    }),
+  })
 }
 
 export function deletePayment(id) {
-  const payments = getPayments()
-
-  const updatedPayments = payments.filter(
-    payment => String(payment.id) !== String(id)
-  )
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedPayments))
+  return paymentRequest(`/${id}`, {
+    method: 'DELETE',
+  })
 }
