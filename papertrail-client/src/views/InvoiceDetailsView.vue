@@ -1,4 +1,5 @@
-<script setup>import { ref, watch, computed } from 'vue'
+<script setup>
+import { ref, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppSidebar from '../components/AppSidebar.vue'
@@ -12,63 +13,90 @@ const route = useRoute()
 const router = useRouter()
 
 const invoice = ref(null)
+const clients = ref([])
+const projects = ref([])
 
-function loadInvoice(id) {
-  invoice.value = getInvoiceById(id) || null
+const isLoading = ref(true)
+const errorMessage = ref('')
+
+async function loadInvoice(id) {
+    isLoading.value = true
+    errorMessage.value = ''
+    invoice.value = null
+
+    try {
+      const [invoiceData, clientData, projectData] = await Promise.all([
+        getInvoiceById(id),
+        getClients(),
+        getProjects(),
+      ])
+
+      invoice.value = invoiceData
+      clients.value = clientData
+      projects.value = projectData
+    } catch (error) {
+      if (error.status !== 404) {
+        errorMessage.value =
+          error.message || 'Could not load invoice details.'
+      }
+    } finally {
+      isLoading.value = false
+    }
 }
 
 watch(
-  () => route.params.id,
-  (id) => loadInvoice(id),
-  { immediate: true }
+    () => route.params.id,
+    id => loadInvoice(id),
+    { immediate: true }
 )
 
 const client = computed(() => {
-  if (!invoice.value) return null
+    if (!invoice.value) return null
 
-  return getClients().find(
-    item => String(item.id) === String(invoice.value.clientId)
-  ) || null
+    return clients.value.find(
+      item => String(item.id) === String(invoice.value.clientId)
+    ) || null
 })
 
 const project = computed(() => {
-  if (!invoice.value || !invoice.value.projectId) return null
+    if (!invoice.value || !invoice.value.projectId) return null
 
-  return getProjects().find(
-    item => String(item.id) === String(invoice.value.projectId)
-  ) || null
+    return projects.value.find(
+      item => String(item.id) === String(invoice.value.projectId)
+    ) || null
 })
 
 function formatDate(date) {
-  if (!date) return 'Not provided'
+    if (!date) return 'Not provided'
 
-  const [year, month, day] = date.split('-').map(Number)
+    const [year, month, day] = date.slice(0, 10).split('-').map(Number)
 
-  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
 }
 
 function formatCurrency(amount) {
-  return Number(amount || 0).toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  })
+    return Number(amount || 0).toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
+    })
 }
 
 function getItemTotal(item) {
-  return Number(item.quantity || 0) * Number(item.unitPrice || 0)
+    return Number(item.quantity || 0) * Number(item.unitPrice || 0)
 }
 
 function printInvoice() {
-  window.print()
+    window.print()
 }
 
 function goBack() {
-  router.push('/invoices')
-}</script>
+    router.push('/invoices')
+}
+</script>
 
 <template>
   <div class="app-layout">
@@ -93,7 +121,17 @@ function goBack() {
             </button>
           </div>
         </div>
-        <div v-if="!invoice" class="content-card">
+        <div v-if="isLoading" class="content-card">
+          <p>Loading invoice details...</p>
+        </div>
+
+        <div v-else-if="errorMessage" class="content-card">
+          <p>{{ errorMessage }}</p>
+          <button class="form-secondary-button" @click="loadInvoice(route.params.id)">
+            Try Again
+          </button>
+        </div>
+        <div v-else-if="!invoice" class="content-card">
           <h2>Invoice not found</h2>
           <p>The requested invoice could not be found.</p>
           <button class="form-secondary-button" @click="goBack">
