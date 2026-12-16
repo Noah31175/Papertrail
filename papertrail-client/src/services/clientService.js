@@ -1,4 +1,5 @@
-const API_URL = 'https://localhost:7016/api/clients'
+import { API_BASE_URL } from './apiConfig'
+const API_URL = API_BASE_URL + '/api/clients'
 
 async function clientRequest(url = '', options = {}) {
   const response = await fetch(`${API_URL}${url}`, {

@@ -59,9 +59,19 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors("VueClient");
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors("VueClient");
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapFallbackToFile("index.html");
 
 app.Run();
